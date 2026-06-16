@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Hub - Powered by NVIDIA NIM</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #2a2a3a;
+    --accent: #76b900;
+    --accent2: #00d4ff;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --error: #ff4d6d;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* SIDEBAR */
+  .layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 16px;
+    position: fixed;
+    height: 100vh;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 32px;
+    padding: 0 8px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text { font-size: 18px; font-weight: 700; }
+  .logo-sub { font-size: 10px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
+
+  .nav-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 8px;
+    margin-bottom: 8px;
+    margin-top: 16px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.2s;
+    margin-bottom: 4px;
+    border: 1px solid transparent;
+  }
+
+  .nav-item:hover { background: var(--card); color: var(--text); }
+  .nav-item.active {
+    background: rgba(118, 185, 0, 0.12);
+    color: var(--accent);
+    border-color: rgba(118, 185, 0, 0.25);
+  }
+
+  .nav-icon { font-size: 18px; width: 24px; text-align: center; }
+
+  .api-section {
+    margin-top: auto;
+    padding: 16px;
+    background: var(--card);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+
+  .api-label { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+
+  .api-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .api-input:focus { border-color: var(--accent); }
+
+  .api-save {
+    width: 100%;
+    margin-top: 8px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .api-save:hover { opacity: 0.85; }
+
+  /* MAIN */
+  .main {
+    margin-left: 260px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topbar {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .page-title { font-size: 20px; font-weight: 700; }
+  .page-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .content { padding: 32px; flex: 1; }
+
+  /* TABS / PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CHAT */
+  .chat-container {
+    max-width: 800px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 160px);
+  }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .msg {
+    display: flex;
+    gap: 12px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .msg.ai .msg-avatar { background: rgba(118,185,0,0.15); }
+  .msg.user .msg-avatar { background: rgba(0,212,255,0.15); }
+
+  .msg-bubble {
+    max-width: 75%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .msg.ai .msg-bubble {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px;
+  }
+
+  .msg.user .msg-bubble {
+    background: rgba(118,185,0,0.15);
+    border: 1px solid rgba(118,185,0,0.3);
+    border-top-right-radius: 4px;
+  }
+
+  .msg-model {
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .chat-input-area {
+    padding: 16px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .model-select-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .model-chip {
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .model-chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(118,185,0,0.1);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+  }
+
+  .chat-textarea {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Space Grotesk', sans-serif;
+    outline: none;
+    resize: none;
+    min-height: 52px;
+    max-height: 150px;
+    transition: border-color 0.2s;
+    line-height: 1.5;
+  }
+
+  .chat-textarea:focus { border-color: var(--accent); }
+
+  .send-btn {
+    width: 52px; height: 52px;
+    background: var(--accent);
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover { transform: scale(1.05); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* IMAGE GEN */
+  .image-gen {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .prompt-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .prompt-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--muted); }
+
+  .prompt-textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Space Grotesk', sans-serif;
+    outline: none;
+    resize: none;
+    height: 100px;
+    transition: border-color 0.2s;
+    margin-bottom: 12px;
+  }
+
+  .prompt-textarea:focus { border-color: var(--accent); }
+
+  .options-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .select-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .gen-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-left: auto;
+  }
+
+  .gen-btn:hover { opacity: 0.85; transform: translateY(-1px); }
+  .gen-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .image-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+
+  .image-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    animation: fadeIn 0.4s ease;
+  }
+
+  .image-card img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    display: block;
+  }
+
+  .image-card-info {
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .image-prompt-text {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+  }
+
+  .download-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    color: var(--text);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-left: 8px;
+    white-space: nowrap;
+  }
+
+  .download-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* LOADING */
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px;
+  }
+
+  .dots {
+    display: flex; gap: 4px;
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  /* PLACEHOLDER */
+  .placeholder {
+    text-align: center;
+    padding: 80px 24px;
+    color: var(--muted);
+  }
+
+  .placeholder-icon { font-size: 48px; margin-bottom: 16px; }
+  .placeholder h3 { font-size: 18px; color: var(--text); margin-bottom: 8px; }
+  .placeholder p { font-size: 14px; line-height: 1.6; max-width: 400px; margin: 0 auto; }
+
+  /* ALERT */
+  .alert {
+    background: rgba(255,77,109,0.1);
+    border: 1px solid rgba(255,77,109,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--error);
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .alert.show { display: block; }
+
+  /* VIDEO PAGE */
+  .video-info {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    text-align: center;
+    max-width: 600px;
+    margin: 60px auto 0;
+  }
+
+  .video-info-icon { font-size: 56px; margin-bottom: 16px; }
+  .video-info h2 { font-size: 22px; margin-bottom: 12px; }
+  .video-info p { color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+  .tag {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    margin: 4px;
+  }
+
+  .tag-green { background: rgba(118,185,0,0.15); color: var(--accent); }
+  .tag-blue { background: rgba(0,212,255,0.1); color: var(--accent2); }
+
+  /* WELCOME */
+  .welcome-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .welcome-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .welcome-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .welcome-card-icon { font-size: 32px; margin-bottom: 12px; }
+  .welcome-card h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .welcome-card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* MOBILE */
+  @media (max-width: 768px) {
+    .sidebar { width: 100%; height: auto; position: relative; flex-direction: row; flex-wrap: wrap; padding: 12px; }
+    .main { margin-left: 0; }
+    .logo { margin-bottom: 0; }
+    .api-section { margin-top: 12px; width: 100%; }
+    .nav-label { display: none; }
+    .layout { flex-direction: column; }
+    .content { padding: 16px; }
+  }
+
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .img-loading {
+    aspect-ratio: 1;
+    background: var(--card);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--muted);
+    flex-direction: column;
+    gap: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <div class="logo-text">AI Hub</div>
+        <div class="logo-sub">NVIDIA NIM</div>
+      </div>
+    </div>
+
+    <div class="nav-label">মেনু</div>
+    <div class="nav-item active" onclick="showPage('home')">
+      <span class="nav-icon">🏠</span> হোম
+    </div>
+    <div class="nav-item" onclick="showPage('chat')">
+      <span class="nav-icon">💬</span> চ্যাট
+    </div>
+    <div class="nav-item" onclick="showPage('image')">
+      <span class="nav-icon">🎨</span> ইমেজ তৈরি
+    </div>
+    <div class="nav-item" onclick="showPage('video')">
+      <span class="nav-icon">🎬</span> ভিডিও
+    </div>
+
+    <div class="api-section">
+      <div class="api-label">🔑 NVIDIA API Key</div>
+      <input class="api-input" type="password" id="apiKeyInput" placeholder="nvapi-xxxxxxxxxxxx">
+      <button class="api-save" onclick="saveApiKey()">✓ সেভ করুন</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="pageTitle">AI Hub</div>
+        <div class="page-sub"><span class="status-dot"></span>NVIDIA NIM দিয়ে পাওয়ার্ড</div>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- HOME PAGE -->
+      <div class="page active" id="page-home">
+        <div style="margin-bottom: 32px;">
+          <h2 style="font-size: 28px; font-weight: 700; margin-bottom: 8px;">স্বাগতম! 👋</h2>
+          <p style="color: var(--muted); font-size: 15px;">NVIDIA NIM দিয়ে চ্যাট, ইমেজ ও ভিডিও তৈরি করুন একদম ফ্রিতে।</p>
+        </div>
+
+        <div class="welcome-grid">
+          <div class="welcome-card" onclick="showPage('chat')">
+            <div class="welcome-card-icon">💬</div>
+            <h3>AI চ্যাট</h3>
+            <p>Nemotron, Mistral, DeepSeek দিয়ে যেকোনো প্রশ্ন করুন</p>
+          </div>
+          <div class="welcome-card" onclick="showPage('image')">
+            <div class="welcome-card-icon">🎨</div>
+            <h3>ইমেজ তৈরি</h3>
+            <p>বাংলায় বা ইংরেজিতে লিখুন, AI ছবি বানিয়ে দেবে</p>
+          </div>
+          <div class="welcome-card" onclick="showPage('video')">
+            <div class="welcome-card-icon">🎬</div>
+            <h3>ভিডিও জেনারেশন</h3>
+            <p>NVIDIA Cosmos দিয়ে AI ভিডিও তৈরি করুন</p>
+          </div>
+        </div>
+
+        <div style="background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px;">
+          <div style="font-size: 13px; color: var(--muted); margin-bottom: 12px;">⚡ শুরু করতে বাম দিকে API Key বসান</div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <span class="tag tag-green">✓ Nemotron Chat</span>
+            <span class="tag tag-green">✓ Mistral-128b</span>
+            <span class="tag tag-green">✓ DeepSeek</span>
+            <span class="tag tag-blue">✓ SDXL Image</span>
+            <span class="tag tag-blue">✓ Cosmos Video</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHAT PAGE -->
+      <div class="page" id="page-chat">
+        <div class="chat-container">
+          <div class="alert" id="chatAlert"></div>
+          <div class="messages" id="messages">
+            <div class="placeholder">
+              <div class="placeholder-icon">💬</div>
+              <h3>চ্যাট শুরু করুন</h3>
+              <p>নিচে মডেল সিলেক্ট করুন এবং আপনার প্রশ্ন লিখুন</p>
+            </div>
+          </div>
+          <div class="chat-input-area">
+            <div class="model-select-row">
+              <div class="model-chip active" onclick="selectModel(this, 'nvidia/nemotron-ultra-253b-v1')">🧠 Nemotron Ultra</div>
+              <div class="model-chip" onclick="selectModel(this, 'mistralai/mistral-medium-3')">⚡ Mistral</div>
+              <div class="model-chip" onclick="selectModel(this, 'deepseek-ai/deepseek-r1')">🔥 DeepSeek R1</div>
+              <div class="model-chip" onclick="selectModel(this, 'meta/llama-3.3-70b-instruct')">🦙 Llama 3.3</div>
+            </div>
+            <div class="input-row">
+              <textarea class="chat-textarea" id="chatInput" placeholder="এখানে লিখুন... (Enter = পাঠান, Shift+Enter = নতুন লাইন)" rows="1"
+                onkeydown="handleKey(event)"></textarea>
+              <button class="send-btn" id="sendBtn" onclick="sendChat()">➤</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- IMAGE PAGE -->
+      <div class="page" id="page-image">
+        <div class="image-gen">
+          <div class="alert" id="imageAlert"></div>
+          <div class="prompt-box">
+            <div class="prompt-title">🎨 ইমেজ তৈরি করুন</div>
+            <textarea class="prompt-textarea" id="imagePrompt"
+              placeholder="ছবির বিবরণ লিখুন... যেমন: a beautiful sunset over mountains, photorealistic, 4k"></textarea>
+            <div class="options-row">
+              <select class="select-input" id="imageStyle">
+                <option value="">স্টাইল বেছে নিন</option>
+                <option value=", photorealistic, 8k">Photorealistic</option>
+                <option value=", anime style, vibrant colors">Anime</option>
+                <option value=", digital art, concept art">Digital Art</option>
+                <option value=", oil painting, artistic">Oil Painting</option>
+                <option value=", watercolor, soft">Watercolor</option>
+                <option value=", cinematic, dramatic lighting">Cinematic</option>
+              </select>
+              <select class="select-input" id="imageSize">
+                <option value="512x512">512×512</option>
+                <option value="768x768" selected>768×768</option>
+                <option value="1024x1024">1024×1024</option>
+              </select>
+              <button class="gen-btn" id="genBtn" onclick="generateImage()">✨ তৈরি করুন</button>
+            </div>
+          </div>
+          <div class="image-grid" id="imageGrid">
+            <div class="placeholder" style="grid-column: 1/-1;">
+              <div class="placeholder-icon">🎨</div>
+              <h3>ছবি এখানে দেখাবে</h3>
+              <p>উপরে প্রম্পট লিখুন এবং "তৈরি করুন" বাটনে ক্লিক করুন</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIDEO PAGE -->
+      <div class="page" id="page-video">
+        <div class="video-info">
+          <div class="video-info-icon">🎬</div>
+          <h2>NVIDIA Cosmos ভিডিও</h2>
+          <p style="margin-bottom: 20px;">
+            NVIDIA Cosmos মডেল দিয়ে AI ভিডিও তৈরি করতে পারবেন।
+            এই ফিচারটি NVIDIA NIM এর <strong>cosmos-predict2-2b</strong> মডেল ব্যবহার করে।
+          </p>
+          <div style="margin-bottom: 20px;">
+            <span class="tag tag-green">Physics-Aware</span>
+            <span class="tag tag-green">Text → Video</span>
+            <span class="tag tag-blue">Image → Video</span>
+          </div>
+          <textarea class="prompt-textarea" id="videoPrompt"
+            placeholder="ভিডিওর বিবরণ লিখুন... যেমন: a robot walking in a futuristic city"
+            style="width:100%; margin-bottom: 12px;"></textarea>
+          <button class="gen-btn" style="width:100%;" onclick="generateVideo()">🎬 ভিডিও তৈরি করুন</button>
+          <div id="videoOutput" style="margin-top: 20px;"></div>
+          <p style="margin-top: 16px; font-size: 12px; color: var(--muted);">
+            ⚠️ ভিডিও তৈরিতে ১-৫ মিনিট সময় লাগতে পারে
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  let apiKey = localStorage.getItem('nvidia_api_key') || '';
+  let selectedModel = 'nvidia/nemotron-ultra-253b-v1';
+  let chatHistory = [];
+
+  if (apiKey) document.getElementById('apiKeyInput').value = apiKey;
+
+  function saveApiKey() {
+    apiKey = document.getElementById('apiKeyInput').value.trim();
+    if (!apiKey) return alert('API Key দিন!');
+    localStorage.setItem('nvidia_api_key', apiKey);
+    alert('✅ API Key সেভ হয়েছে!');
+  }
+
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+
+    const titles = { home: 'হোম', chat: 'AI চ্যাট', image: 'ইমেজ তৈরি', video: 'ভিডিও জেনারেশন' };
+    document.getElementById('pageTitle').textContent = titles[name];
+
+    event.currentTarget && event.currentTarget.classList.add('active');
+    // Update active nav
+    document.querySelectorAll('.nav-item').forEach(n => {
+      if (n.getAttribute('onclick') === `showPage('${name}')`) n.classList.add('active');
+    });
+  }
+
+  function selectModel(el, model) {
+    document.querySelectorAll('.model-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    selectedModel = model;
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendChat();
+    }
+  }
+
+  function addMessage(role, content, model) {
+    const msgs = document.getElementById('messages');
+    // Remove placeholder
+    const placeholder = msgs.querySelector('.placeholder');
+    if (placeholder) placeholder.remove();
+
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+    div.innerHTML = `
+      <div class="msg-avatar">${role === 'ai' ? '🤖' : '👤'}</div>
+      <div class="msg-bubble">
+        ${model ? `<div class="msg-model">${model}</div>` : ''}
+        <div>${content.replace(/\n/g, '<br>')}</div>
+      </div>`;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+  }
+
+  async function sendChat() {
+    if (!apiKey) { showAlert('chatAlert', '⚠️ আগে API Key সেট করুন (বাম দিকে)'); return; }
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    document.getElementById('sendBtn').disabled = true;
+    addMessage('user', text);
+    chatHistory.push({ role: 'user', content: text });
+
+    // Loading
+    const msgs = document.getElementById('messages');
+    const loading = document.createElement('div');
+    loading.className = 'loading';
+    loading.innerHTML = `<div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div> AI ভাবছে...`;
+    msgs.appendChild(loading);
+    msgs.scrollTop = msgs.scrollHeight;
+
+    try {
+      const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: selectedModel,
+          messages: chatHistory,
+          max_tokens: 1024,
+          temperature: 0.7,
+          stream: false
+        })
+      });
+
+      const data = await res.json();
+      loading.remove();
+
+      if (data.error) throw new Error(data.error.message);
+
+      const reply = data.choices[0].message.content;
+      chatHistory.push({ role: 'assistant', content: reply });
+      addMessage('ai', reply, selectedModel.split('/')[1]);
+
+    } catch (err) {
+      loading.remove();
+      showAlert('chatAlert', '❌ Error: ' + err.message);
+    }
+
+    document.getElementById('sendBtn').disabled = false;
+  }
+
+  async function generateImage() {
+    if (!apiKey) { showAlert('imageAlert', '⚠️ আগে API Key সেট করুন'); return; }
+    const prompt = document.getElementById('imagePrompt').value.trim();
+    if (!prompt) { showAlert('imageAlert', '⚠️ ছবির বিবরণ লিখুন'); return; }
+
+    const style = document.getElementById('imageStyle').value;
+    const size = document.getElementById('imageSize').value;
+    const [w, h] = size.split('x').map(Number);
+    const fullPrompt = prompt + style;
+
+    document.getElementById('genBtn').disabled = true;
+    const grid = document.getElementById('imageGrid');
+
+    // Remove placeholder
+    const ph = grid.querySelector('.placeholder');
+    if (ph) ph.remove();
+
+    // Loading card
+    const loadCard = document.createElement('div');
+    loadCard.className = 'image-card';
+    loadCard.innerHTML = `<div class="img-loading"><div class="spinner"></div><span>তৈরি হচ্ছে...</span></div>`;
+    grid.prepend(loadCard);
+
+    try {
+      const res = await fetch('https://integrate.api.nvidia.com/v1/images/generations', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'stabilityai/stable-diffusion-xl',
+          prompt: fullPrompt,
+          negative_prompt: 'blurry, bad quality, ugly, deformed',
+          width: w,
+          height: h,
+          num_inference_steps: 30,
+          guidance_scale: 7.5,
+          seed: Math.floor(Math.random() * 999999)
+        })
+      });
+
+      const data = await res.json();
+      loadCard.remove();
+
+      if (data.error) throw new Error(data.error.message);
+
+      const imgData = data.data[0];
+      const imgSrc = imgData.b64_json
+        ? `data:image/png;base64,${imgData.b64_json}`
+        : imgData.url;
+
+      const card = document.createElement('div');
+      card.className = 'image-card';
+      card.innerHTML = `
+        <img src="${imgSrc}" alt="${prompt}" loading="lazy">
+        <div class="image-card-info">
+          <span class="image-prompt-text">${prompt}</span>
+          <a href="${imgSrc}" download="ai-image-${Date.now()}.png" class="download-btn">⬇ ডাউনলোড</a>
+        </div>`;
+      grid.prepend(card);
+
+    } catch (err) {
+      loadCard.remove();
+      showAlert('imageAlert', '❌ Error: ' + err.message);
+    }
+
+    document.getElementById('genBtn').disabled = false;
+  }
+
+  async function generateVideo() {
+    if (!apiKey) { alert('⚠️ আগে API Key সেট করুন'); return; }
+    const prompt = document.getElementById('videoPrompt').value.trim();
+    if (!prompt) { alert('⚠️ ভিডিওর বিবরণ লিখুন'); return; }
+
+    const out = document.getElementById('videoOutput');
+    out.innerHTML = `<div class="loading"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div> ভিডিও তৈরি হচ্ছে (১-৫ মিনিট)...</div>`;
+
+    try {
+      // Invoke
+      const res = await fetch('https://integrate.api.nvidia.com/v1/nvidia/cosmos-predict2-2b', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'NVCF-POLL-SECONDS': '300'
+        },
+        body: JSON.stringify({ prompt, num_frames: 57, fps: 24 })
+      });
+
+      const data = await res.json();
+
+      if (data.video) {
+        const src = data.video.startsWith('data:') ? data.video : `data:video/mp4;base64,${data.video}`;
+        out.innerHTML = `
+          <video controls style="width:100%; border-radius:12px; margin-top:12px;">
+            <source src="${src}" type="video/mp4">
+          </video>
+          <a href="${src}" download="ai-video-${Date.now()}.mp4" class="download-btn" style="display:inline-block; margin-top:8px;">⬇ ভিডিও ডাউনলোড</a>`;
+      } else {
+        out.innerHTML = `<p style="color:var(--muted); font-size:13px;">⚠️ ভিডিও তৈরি হয়নি। আবার চেষ্টা করুন।</p>`;
+      }
+    } catch (err) {
+      out.innerHTML = `<p style="color:var(--error);">❌ Error: ${err.message}</p>`;
+    }
+  }
+
+  function showAlert(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 5000);
+  }
+</script>
+</body>
+</html>
